@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcpfault"
+version = "0.1.0"
+description = "Fault injection for the Model Context Protocol: break MCP traffic on purpose and measure what clients do."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["aiohttp>=3.9"]
+
+[project.optional-dependencies]
+drivers = ["mcp==2.3.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "mypy>=1.10", "ruff>=0.5"]
+
+[project.scripts]
+mcpfault = "mcpfault.cli:main"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: needs a running MCP server (MCPFAULT_UPSTREAM) and the drivers"]
+addopts = "-m 'not integration'"
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
