@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import sys
 import time
 from collections.abc import Callable
@@ -58,18 +59,19 @@ async def run_one(upstream: str, tool: str, case: Case, client: Client,
     argv = [*prog, f"{proxy.url}/mcp", "--tool", tool, "--timeout", t_arg]
     t0 = time.perf_counter()
     proc = await asyncio.create_subprocess_exec(
-        *argv, cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+        *argv, cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
     driver: dict[str, Any] | None = None
     hung = False
+    stderr = b""
     try:
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout.budget_s)
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout.budget_s)
         lines = [ln for ln in stdout.decode().splitlines() if ln.startswith("{")]
         driver = json.loads(lines[-1]) if lines else None
     except TimeoutError:
         hung = True
         proc.kill()
-        await proc.wait()
+        _, stderr = await proc.communicate()
     wall = time.perf_counter() - t0
     await proxy.close()
 
@@ -90,6 +92,7 @@ async def run_one(upstream: str, tool: str, case: Case, client: Client,
         "session_after": None if hung else (driver or {}).get("session_after"),
         "fault_fired": proxy.fired,
         "driver": driver,
+        "stderr_tail": stderr.decode(errors="replace")[-400:] or None,
     }
     return RunResult(record, proxy.spans)
 
@@ -113,6 +116,8 @@ async def run_matrix(matrix: Matrix, upstream: str, runs: int, concurrency: int,
         if progress:
             progress(res.record)
 
+    # Shuffle (seeded) so slow cells are spread out and no cell always runs
+    # at the same point in the session, e.g. while the server is busiest.
     jobs = [
         one(c, cl, t, i)
         for c in matrix.cases if only is None or c.name in only
@@ -120,6 +125,7 @@ async def run_matrix(matrix: Matrix, upstream: str, runs: int, concurrency: int,
         for t in matrix.timeouts
         for i in range(runs)
     ]
+    random.Random(0).shuffle(jobs)
     try:
         await asyncio.gather(*jobs)
     finally:
