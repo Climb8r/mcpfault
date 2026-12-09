@@ -1,0 +1,110 @@
+# Fault matrix. Each case breaks the first `tools/call` of a session (times = 1)
+# unless it says otherwise. `expect` lists the outcomes a robust client may show:
+#   ok       call returned a result
+#   error    call raised / returned an error promptly
+#   timeout  client's own request timeout fired
+#   hang     still waiting when the harness budget ran out
+#   crash    driver died without reporting
+tool = "test_simple_text"
+
+[[client]]
+name = "python"
+argv = ["{python}", "drivers/python/driver.py"]
+
+[[client]]
+name = "typescript"
+argv = ["node", "drivers/typescript/driver.mjs"]
+
+[[timeout]]
+name = "sdk-default"
+budget_s = 75
+
+[[timeout]]
+name = "5s"
+seconds = 5
+budget_s = 20
+
+[[case]]
+name = "baseline"
+kind = "none"
+expect = ["ok"]
+
+[[case]]
+name = "latency_2s"
+kind = "latency"
+delay_ms = 2000
+expect = ["ok"]
+
+[[case]]
+name = "http_500"
+kind = "http_error"
+status = 500
+expect = ["error"]
+
+[[case]]
+name = "rpc_error"
+kind = "rpc_error"
+expect = ["error"]
+
+[[case]]
+name = "reset"
+kind = "reset"
+note = "connection closed before any response, like a server crash"
+expect = ["error"]
+
+[[case]]
+name = "hang"
+kind = "hang"
+note = "request accepted, never answered"
+expect = ["timeout", "error"]
+
+[[case]]
+name = "truncate"
+kind = "truncate"
+note = "SSE body cut in half; the server's event store allows Last-Event-ID resumption"
+expect = ["ok", "error", "timeout"]
+
+[[case]]
+name = "wrong_id"
+kind = "wrong_id"
+note = "response carries a JSON-RPC id the client never sent"
+expect = ["error", "timeout"]
+
+[[case]]
+name = "duplicate"
+kind = "duplicate"
+note = "the response event is sent twice"
+expect = ["ok"]
+
+[[case]]
+name = "malformed_json"
+kind = "malformed_json"
+expect = ["error", "timeout"]
+
+[[case]]
+name = "invalid_jsonrpc"
+kind = "invalid_jsonrpc"
+note = "valid JSON, but a response with neither result nor error"
+expect = ["error"]
+
+[[case]]
+name = "slow_drip"
+kind = "slow_drip"
+chunk_bytes = 16
+interval_ms = 400
+note = "the response trickles out 16 bytes every 400 ms (~10 s total)"
+expect = ["ok", "timeout"]
+
+[[case]]
+name = "oversized"
+kind = "oversized"
+size_bytes = 2097152
+note = "tool result is 2 MiB of text"
+expect = ["ok", "error"]
+
+[[case]]
+name = "session_expired"
+kind = "session_expired"
+note = "proxy answers 404 for this session from now on; spec says the client MUST re-initialize"
+expect = ["ok", "error"]
+require_reinit = true
