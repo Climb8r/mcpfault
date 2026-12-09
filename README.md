@@ -66,7 +66,7 @@ With a 5 s client timeout, the truncated-stream case timed out 20/20 on both SDK
 
 ## Relation to the official conformance suite
 
-The [conformance suite](https://github.com/modelcontextprotocol/conformance) checks that implementations behave correctly when everything works. mcpfault checks what happens when the server or network misbehaves. The suite is also mcpfault's oracle: the integration tests run it through the proxy at zero fault and require every check to pass. The first version failed `dns-rebinding-protection`, because rewriting the `Host` header hid forged hosts from the server. The proxy now forwards `Host` unchanged.
+The [conformance suite](https://github.com/modelcontextprotocol/conformance) checks that implementations behave correctly when everything works. mcpfault checks what happens when the server or network misbehaves. The suite is also mcpfault's oracle: the integration tests (`pytest -m integration`) run it through the proxy at zero fault and require every check to pass. The first version failed `dns-rebinding-protection`, because rewriting the `Host` header hid forged hosts from the server. The proxy now forwards `Host` unchanged.
 
 ## Licence
 
