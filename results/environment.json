@@ -1,0 +1,15 @@
+{
+  "mcpfault": "0.1.0",
+  "started_utc": "2026-12-09T05:13:50+00:00",
+  "finished_utc": "2026-12-09T05:46:35+00:00",
+  "runs_per_cell": 20,
+  "concurrency": 8,
+  "upstream": "http://localhost:3002",
+  "client_sdks": [
+    "python 2.3.0",
+    "typescript 1.32.2"
+  ],
+  "python": "3.13.5",
+  "node": "v24.22.1",
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.41"
+}
