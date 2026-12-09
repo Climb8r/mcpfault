@@ -1,5 +1,7 @@
 # mcpfault
 
+[![CI](https://github.com/Climb8r/mcpfault/actions/workflows/ci.yml/badge.svg)](https://github.com/Climb8r/mcpfault/actions/workflows/ci.yml)
+
 Fault injection for the [Model Context Protocol](https://modelcontextprotocol.io). mcpfault is a reverse proxy for MCP's Streamable HTTP transport that understands JSON-RPC and SSE. It can stall one `tools/call`, cut an SSE stream in half, rewrite a response id, or expire a session, and then record what the client did. A matrix runner repeats each fault against the official Python and TypeScript SDKs and reports how often each one recovers, fails cleanly, or hangs.
 
 ```mermaid
