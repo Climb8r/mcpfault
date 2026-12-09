@@ -139,7 +139,11 @@ class FaultProxy:
         ) as up:
             out_headers = {k: v for k, v in up.headers.items() if k.lower() not in HOP_BY_HOP}
             if kind in BODY_FAULTS:
-                data = transform(kind, await up.read(), up.headers.get("content-type", ""), self.spec)
+                raw = await up.read()
+                # Off the event loop: an oversized body takes real CPU to rewrite,
+                # and every other proxy in this process shares the loop.
+                data = await asyncio.to_thread(
+                    transform, kind, raw, up.headers.get("content-type", ""), self.spec)
                 if kind is FaultKind.SLOW_DRIP:
                     return await self._drip(req, up.status, out_headers, data, finish)
                 finish(up.status, "injected")

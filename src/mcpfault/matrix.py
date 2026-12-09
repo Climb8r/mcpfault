@@ -69,9 +69,13 @@ async def run_one(upstream: str, tool: str, case: Case, client: Client,
         lines = [ln for ln in stdout.decode().splitlines() if ln.startswith("{")]
         driver = json.loads(lines[-1]) if lines else None
     except TimeoutError:
-        hung = True
         proc.kill()
-        _, stderr = await proc.communicate()
+        stdout, stderr = await proc.communicate()
+        lines = [ln for ln in stdout.decode().splitlines() if ln.startswith("{")]
+        driver = json.loads(lines[-1]) if lines else None
+        # Killed after reporting its call outcome: the call finished, but the
+        # client didn't shut down within the budget.
+        hung = driver is None
     wall = time.perf_counter() - t0
     await proxy.close()
 
@@ -91,10 +95,26 @@ async def run_one(upstream: str, tool: str, case: Case, client: Client,
         "reinitialized": did_reinit,
         "session_after": None if hung else (driver or {}).get("session_after"),
         "fault_fired": proxy.fired,
+        "teardown_hang": not hung and driver is not None and driver.get("phase") == "teardown",
         "driver": driver,
         "stderr_tail": stderr.decode(errors="replace")[-400:] or None,
     }
     return RunResult(record, proxy.spans)
+
+
+class LoopLag:
+    """Track how late the runner's event loop wakes up. All proxies share this loop,
+    so a large lag would distort timings; it is reported with the results."""
+
+    def __init__(self, interval: float = 0.1) -> None:
+        self.interval = interval
+        self.max_lag = 0.0
+
+    async def watch(self) -> None:
+        while True:
+            t = time.perf_counter()
+            await asyncio.sleep(self.interval)
+            self.max_lag = max(self.max_lag, time.perf_counter() - t - self.interval)
 
 
 async def run_matrix(matrix: Matrix, upstream: str, runs: int, concurrency: int, out_dir: Path,
@@ -126,9 +146,13 @@ async def run_matrix(matrix: Matrix, upstream: str, runs: int, concurrency: int,
         for i in range(runs)
     ]
     random.Random(0).shuffle(jobs)
+    lag = LoopLag()
+    monitor = asyncio.create_task(lag.watch())
     try:
         await asyncio.gather(*jobs)
     finally:
+        monitor.cancel()
+        (out_dir / "loop_lag.json").write_text(json.dumps({"max_lag_s": round(lag.max_lag, 3)}) + "\n")
         runs_fh.close()
         spans_fh.close()
     return records

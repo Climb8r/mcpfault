@@ -49,7 +49,11 @@ try {
     out.session_after = 'dead';
     out.session_error = describe(e).error_message;
   }
-  client.close().catch(() => {});
+  // Report before teardown, so a client that hangs on close still gets its
+  // call outcome recorded.
+  console.log(JSON.stringify({ ...out, phase: 'teardown' }));
+  await Promise.race([client.close().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+  out.phase = 'done';
 } catch (e) {
   out.call = 'crash';
   Object.assign(out, describe(e));

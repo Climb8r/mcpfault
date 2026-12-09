@@ -55,6 +55,10 @@ async def run(url: str, tool: str, timeout: float | None, out: dict[str, Any]) -
             except Exception as e:  # noqa: BLE001
                 out["session_after"] = "dead"
                 out["session_error"] = describe(e)["error_message"]
+            # Report before teardown, so a client that hangs on close still
+            # gets its call outcome recorded.
+            out["phase"] = "teardown"
+            print(json.dumps({k: v for k, v in out.items() if k != "_t"}), flush=True)
     out["phase"] = "done"
 
 
